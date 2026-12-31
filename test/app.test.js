@@ -31,6 +31,7 @@ async function fakeBucket(t) {
       const all = [...objects.keys()].filter((k) => k.startsWith(u.searchParams.get('prefix'))).sort(), at = Number(u.searchParams.get('continuation-token') ?? 0);
       return res.end(`<R><IsTruncated>${all.length > at + 2}</IsTruncated>${all.length > at + 2 ? `<NextContinuationToken>${at + 2}</NextContinuationToken>` : ''}${all.slice(at, at + 2).map((k) => `<Key>${k}</Key>`).join('')}</R>`);
     }
+    if (req.method === 'GET' && !u.searchParams.has('list-type') && /pdf$/.test(key)) assert.equal(req.headers['accept-encoding'], 'identity');
     const o = objects.get(key);
     if (!o) { res.writeHead(404); return res.end(); }
     const m = /bytes=(\d+)-(\d+)/.exec(req.headers.range ?? ''), part = m ? o.subarray(+m[1], +m[2] + 1) : o;
