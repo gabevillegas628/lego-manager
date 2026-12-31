@@ -1,0 +1,17 @@
+{
+  "name": "lego-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A personal archive of LEGO building instructions, by set number",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}
