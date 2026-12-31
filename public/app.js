@@ -45,7 +45,7 @@ function render() {
   const focus = document.activeElement?.dataset?.n;
   $('grid').replaceChildren(...list.map((s) => {
     const b = el('button', { className: 'card', type: 'button', onclick: () => detail(s.number) }, picture(s),
-      el('span', { className: 'meta' }, el('b', { textContent: s.name ?? `Set ${s.number}` }), el('small', { textContent: [s.number, s.theme, s.year].filter(Boolean).join(', ') }), el('span', { className: `tag ${s.status}`, textContent: label(s) })));
+      el('span', { className: 'meta' }, el('span', { className: 'num', textContent: s.number }), el('b', { textContent: s.name ?? `Set ${s.number}` }), el('small', { textContent: [s.theme, s.year].filter(Boolean).join(', ') }), el('span', { className: `tag ${s.status}`, textContent: label(s) })));
     b.dataset.n = s.number;
     return el('li', {}, b);
   }));

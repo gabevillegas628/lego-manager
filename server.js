@@ -11,7 +11,7 @@ import { DiskStorage, storageFromEnv } from './lib/storage.js';
 import { tar } from './lib/tar.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', wasm: 'application/wasm' };
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', wasm: 'application/wasm', woff2: 'font/woff2' };
 
 export async function createApp({ dataDir, storage = new DiskStorage(dataDir), password, fetchFn, delay }) {
   await fs.mkdir(dataDir, { recursive: true });
