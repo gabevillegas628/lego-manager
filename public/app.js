@@ -176,7 +176,7 @@ function go(n, glide = false) {
   for (const s of slides.values()) { size(s); if (s.n !== n) s.box.scrollTo(0, 0); }
   const ready = () => { trim(); mount(n + 1); mount(n - 1); pump(); };
   if (near) settle = setTimeout(() => { $('vSlides').classList.remove('gliding'); ready(); }, 320); else ready();
-  $('vRange').value = n; $('vPage').textContent = `Page ${n} of ${doc.numPages}`;
+  $('vRange').value = n; $('vPage').textContent = `${n} of ${doc.numPages}`;
   $('vPrev').disabled = n === 1; $('vNext').disabled = n === doc.numPages;
   pump();
 }
@@ -241,7 +241,7 @@ $('vRange').oninput = (e) => {
   if (!doc) return;
   if (scrub === null) { clearTimeout(settle); $('vSlides').classList.remove('gliding'); for (const [k, s] of slides) if (k !== page) { s.box.remove(); slides.delete(k); } arrange(); }
   scrub = Number(e.target.value);
-  $('vPage').textContent = `Page ${scrub} of ${doc.numPages}`;
+  $('vPage').textContent = `${scrub} of ${doc.numPages}`;
   if (previews.has(scrub)) showPreview(scrub); else $('vStage').classList.add('waiting');
   pump();
 };
@@ -261,11 +261,34 @@ $('vZoom').onclick = () => {
   zoom = !zoom; $('vZoom').ariaPressed = String(zoom); $('vStage').classList.toggle('zoomed', zoom); $('vImg').classList.toggle('big', zoom);
   if (doc) { for (const s of slides.values()) size(s); pump(); }
 };
-$('viewer').addEventListener('close', () => { viewId++; reset(); $('vImg').removeAttribute('src'); });
+$('viewer').addEventListener('close', () => { viewId++; immerse(false); reset(); $('vImg').removeAttribute('src'); });
 $('viewer').addEventListener('keydown', (e) => { if (e.target.id !== 'vRange') { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); } });
+
+// Full screen hides the controls; a tap brings them back. Pages wider than tall turn the phone sideways.
+let hint, dragged = false;
+const frame = $('vFrame'), immersive = () => frame.classList.contains('immersive');
+async function immerse(on) {
+  if (on === immersive()) return;
+  frame.classList.toggle('immersive', on); frame.classList.remove('controls');
+  $('vFull').textContent = on ? 'Exit' : 'Full screen'; $('vFull').ariaLabel = on ? 'Exit full screen' : 'Full screen';
+  clearTimeout(hint); $('vHint').hidden = !on;
+  if (!on) { if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); return; }
+  hint = setTimeout(() => { $('vHint').hidden = true; }, 2500);
+  try {
+    // Where a browser can't do this (some iPhones), hiding the controls still gives the page the whole window.
+    await frame.requestFullscreen?.({ navigationUI: 'hide' });
+    const { base } = slides.get(page) ?? {};
+    if (document.fullscreenElement && base && base.width > base.height) await screen.orientation?.lock?.('landscape');
+  } catch { /* a refused lock or full screen changes nothing else */ }
+  if (!immersive() && document.fullscreenElement) document.exitFullscreen().catch(() => {}); // left while it was opening
+}
+$('vFull').onclick = () => immerse(!immersive());
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) immerse(false); });
+$('vStage').addEventListener('click', () => { if (immersive() && !dragged) { frame.classList.toggle('controls'); $('vHint').hidden = true; } });
 
 let drag = null;
 $('vStage').addEventListener('pointerdown', (e) => {
+  dragged = false;
   if (!doc || zoom || scrub !== null) return;
   if (drag) return release(false); // a second finger ends the swipe
   if (e.button) return;
@@ -279,7 +302,7 @@ $('vStage').addEventListener('pointermove', (e) => {
   if ((dx > 0 && page === 1) || (dx < 0 && page === doc.numPages)) dx /= 3; // nothing further that way
   const dt = e.timeStamp - drag.at;
   if (dt > 0) drag.speed = 0.6 * ((dx - drag.dx) / dt) + 0.4 * drag.speed;
-  drag.dx = dx; drag.at = e.timeStamp;
+  dragged = true; drag.dx = dx; drag.at = e.timeStamp;
   $('vSlides').classList.remove('gliding');
   arrange(dx);
 });
@@ -293,7 +316,7 @@ function release(turnPage, now = 0) {
 }
 $('vStage').addEventListener('pointerup', (e) => { if (e.pointerId === drag?.id) release(true, e.timeStamp); });
 $('vStage').addEventListener('pointercancel', (e) => { if (e.pointerId === drag?.id) release(false); });
-let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(() => { if (doc) { for (const s of slides.values()) size(s); pump(); } }, 150); });
+let sizing; new ResizeObserver(() => { clearTimeout(sizing); sizing = setTimeout(() => { if (doc) { for (const s of slides.values()) size(s); pump(); } }, 150); }).observe($('vStage'));
 
 $('add').addEventListener('submit', async (e) => {
   e.preventDefault();

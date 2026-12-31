@@ -54,8 +54,20 @@ dialog::backdrop { background:rgb(8 16 24/.6); }
 .acts label:focus-within { outline:3px solid #3b8fe0; outline-offset:2px; }
 .vh { position:absolute; width:1px; height:1px; min-height:0; opacity:0; overflow:hidden; }
 #viewer { width:100vw; height:100dvh; max-width:none; max-height:none; background:#e4e8ec; color:#14212e; }
-#viewer[open] { display:flex; flex-direction:column; }
+#viewer { position:fixed; inset:0; margin:0; overflow:hidden; overscroll-behavior:none; touch-action:none; }
+#vFrame { height:100%; display:flex; flex-direction:column; background:#e4e8ec; position:relative; }
+#viewer .vbar, #viewer .vbar * { touch-action:none; }
+/* Nothing behind an open dialog may scroll, bounce or pull to refresh. */
+html:has(dialog[open]), html:has(dialog[open]) body { overflow:hidden; overscroll-behavior:none; }
+#detail { overscroll-behavior:contain; }
+#vFrame.immersive .vbar { position:absolute; left:0; right:0; z-index:2; transition:transform .2s, visibility .2s; }
+#vFrame.immersive .vbar:first-child { top:0; } #vFrame.immersive .vbar:last-child { bottom:0; }
+#vFrame.immersive:not(.controls) .vbar { visibility:hidden; transform:translateY(-100%); }
+#vFrame.immersive:not(.controls) .vbar:last-child { transform:translateY(100%); }
+#vHint { position:absolute; z-index:1; left:50%; bottom:24px; transform:translateX(-50%); padding:8px 14px; border-radius:8px; background:rgb(8 16 24/.8); color:#fff; pointer-events:none; white-space:nowrap; }
+@media (max-width:420px) { .vbar { gap:6px; } .vbar button { padding:0 11px; } }
 .vbar { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--card); color:var(--ink); }
+.vbar button, #vPage { white-space:nowrap; }
 .vbar input { flex:1; min-width:0; padding:0; }
 #vStage { flex:1; min-height:0; position:relative; overflow:hidden; display:flex; touch-action:none; user-select:none; -webkit-user-select:none; }
 #vSlides { position:absolute; inset:0; }
@@ -64,9 +76,9 @@ dialog::backdrop { background:rgb(8 16 24/.6); }
 .gliding .slide { transition:transform .3s cubic-bezier(.2,.75,.25,1); }
 @media (prefers-reduced-motion:reduce) { .gliding .slide { transition:none; } }
 #vStage.zoomed, #vStage.zoomed .slide { touch-action:pan-x pan-y; }
-#vStage.zoomed .slide { overflow:auto; }
+#vStage.zoomed .slide { overflow:auto; overscroll-behavior:contain; }
 #vStage.waiting canvas { opacity:.55; }
 #vStage img { margin:auto; display:block; flex:none; }
 #vImg { max-width:100%; max-height:100%; object-fit:contain; }
-#vStage:has(#vImg.big) { overflow:auto; touch-action:pan-x pan-y; } #vImg.big { max-width:none; max-height:none; }
+#vStage:has(#vImg.big) { overflow:auto; overscroll-behavior:contain; touch-action:pan-x pan-y; } #vImg.big { max-width:none; max-height:none; }
 #vMsg { margin:auto; padding:20px; } #vMsg:empty { display:none; }
