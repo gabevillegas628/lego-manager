@@ -7,6 +7,9 @@ import { gzipSync } from 'node:zlib';
 import { parseSetPage } from '../lib/lego.js';
 import { parseNumbers } from '../lib/archive.js';
 import { parseCsv } from '../lib/catalog.js';
+import http from 'node:http';
+import { Archive } from '../lib/archive.js';
+import { BucketStorage } from '../lib/storage.js';
 import { createApp } from '../server.js';
 
 const A = 'https://assets.prod.dbix.i.lego.com/pdf/7965/';
@@ -14,6 +17,30 @@ const page = (n, total = n) => `<h1>Falcon&trade;</h1><p>1,254 pieces</p><p>Year
 <a href="https://www.lego.com/cdn/cs/sustainability/assets/x/Statement.pdf">x</a><img src="https://imageresizer.prod.dbix.i.lego.com/legocdn/live/a/7965_box.png?w=1">`;
 const PDF = '%PDF-1.4\nhello\n%%EOF\n';
 const waitFor = async (fn) => { for (let i = 0; i < 300; i++) { if (fn()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error('timed out'); };
+
+// A small S3 stand-in that lists two keys a page, so paging is exercised.
+async function fakeBucket(t) {
+  const objects = new Map();
+  const server = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x'), key = decodeURIComponent(u.pathname).replace(/^\/lib\/?/, '');
+    assert.match(req.headers.authorization ?? '', /^AWS4-HMAC-SHA256/);
+    const chunks = []; for await (const c of req) chunks.push(c);
+    if (req.method === 'PUT') { assert.ok(req.headers['content-length']); objects.set(key, Buffer.concat(chunks)); return res.end(); }
+    if (req.method === 'DELETE') { objects.delete(key); res.writeHead(204); return res.end(); }
+    if (u.searchParams.has('list-type')) {
+      const all = [...objects.keys()].filter((k) => k.startsWith(u.searchParams.get('prefix'))).sort(), at = Number(u.searchParams.get('continuation-token') ?? 0);
+      return res.end(`<R><IsTruncated>${all.length > at + 2}</IsTruncated>${all.length > at + 2 ? `<NextContinuationToken>${at + 2}</NextContinuationToken>` : ''}${all.slice(at, at + 2).map((k) => `<Key>${k}</Key>`).join('')}</R>`);
+    }
+    const o = objects.get(key);
+    if (!o) { res.writeHead(404); return res.end(); }
+    const m = /bytes=(\d+)-(\d+)/.exec(req.headers.range ?? ''), part = m ? o.subarray(+m[1], +m[2] + 1) : o;
+    res.writeHead(m ? 206 : 200, { 'content-length': part.length, ...(m && { 'content-range': `bytes ${m[1]}-${m[2]}/${o.length}` }) });
+    res.end(req.method === 'HEAD' ? undefined : part);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return new BucketStorage({ endpoint: `http://127.0.0.1:${server.address().port}`, bucket: 'lib', accessKeyId: 'a', secretAccessKey: 'b', pathStyle: true });
+}
 
 async function start(t, routes, password = 'pw') {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lego-'));
@@ -24,7 +51,8 @@ async function start(t, routes, password = 'pw') {
     const r = routes(url);
     return r instanceof Response ? r : new Response(r);
   };
-  const { server, archive } = await createApp({ dataDir, password, fetchFn, delay: 1 });
+  const storage = t.bucket ? await fakeBucket(t) : undefined;
+  const { server, archive } = await createApp({ dataDir, storage, password, fetchFn, delay: 1 });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(async () => { server.closeAllConnections(); server.close(); await waitFor(() => !archive.running); await fs.rm(dataDir, { recursive: true }); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -32,7 +60,7 @@ async function start(t, routes, password = 'pw') {
   const cookie = login.headers.get('set-cookie')?.split(';')[0];
   const call = (p, o = {}) => fetch(base + p, { ...o, headers: { cookie, ...o.headers } });
   const add = async (n) => { await call('/api/sets', { method: 'POST', body: JSON.stringify({ numbers: n }) }); await waitFor(() => !archive.running); return archive.sets.get(n); };
-  return { base, call, add, archive, dataDir };
+  return { base, call, add, archive, storage: archive.storage };
 }
 
 test('reads a set page and ignores unrelated PDFs', () => {
@@ -46,8 +74,9 @@ test('sorts set numbers from typos', () => {
   assert.equal(parseCsv('a,b\n"x ""y"", z",2\n')[0].a, 'x "y", z');
 });
 
-test('saves every booklet, serves ranges, and requires sign-in', async (t) => {
-  const { base, call, add, dataDir } = await start(t, (u) => (u.endsWith('.pdf') ? PDF : page(2)));
+for (const bucket of [false, true]) test(`saves, serves ranges, backs up, reloads and removes (${bucket ? 'bucket' : 'disk'})`, async (t) => {
+  t.bucket = bucket;
+  const { base, call, add, storage } = await start(t, (u) => (u.endsWith('.pdf') ? PDF : page(2)));
   const s = await add('7965');
   assert.equal(s.status, 'saved');
   assert.equal(s.booklets.length, 2);
@@ -61,8 +90,11 @@ test('saves every booklet, serves ranges, and requires sign-in', async (t) => {
   assert.equal((await fetch(`${base}/..%2fserver.js`)).status, 404);
   const tar = Buffer.from(await (await call('/api/backup')).arrayBuffer());
   assert.ok(tar.includes('7965-1.pdf') && !tar.includes('.secret'));
+  const reopened = new Archive({ storage });
+  await reopened.open();
+  assert.equal(reopened.sets.get('7965').booklets.length, 2);
   assert.equal((await call('/api/sets/7965', { method: 'DELETE' })).status, 200);
-  assert.deepEqual(await fs.readdir(path.join(dataDir, 'sets')), []);
+  assert.deepEqual(await storage.list('sets/'), []);
 });
 
 test('never calls a cut-off or absent booklet saved', async (t) => {

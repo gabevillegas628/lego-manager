@@ -16,8 +16,10 @@ Open http://localhost:3000. Without a password it only answers on the same compu
 | `APP_PASSWORD` | Password for the site. Required when `NODE_ENV=production`. |
 | `DATA_DIR` | Where the library is kept. Default `data`, or `/data` in Docker. |
 | `PORT` | Default 3000. |
+| `BUCKET_NAME`, `BUCKET_ENDPOINT`, `BUCKET_REGION`, `BUCKET_ACCESS_KEY_ID`, `BUCKET_SECRET_ACCESS_KEY` | Keep the library in an S3-compatible bucket instead of `DATA_DIR`. |
+| `BUCKET_PATH_STYLE` | `true` if the bucket needs path-style addresses. |
 
-To host it, deploy the `Dockerfile`, mount a persistent volume at `/data` and set `APP_PASSWORD`. Without the volume, every saved booklet is lost on the next deploy. Allow roughly 50 MB a set.
+To host it, deploy the `Dockerfile`, set `APP_PASSWORD`, and either set the bucket settings or mount a persistent volume at `/data`. Without one of those, every saved booklet is lost on the next deploy. Allow roughly 75 MB a set.
 
 ## How it works
 
