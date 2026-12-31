@@ -1,5 +1,6 @@
 @font-face { font-family:Fredoka; src:url(/fonts/fredoka.woff2) format("woff2"); font-weight:300 700; font-display:swap; }
 :root { --ink:#16243a; --mute:#52627a; --bg:#e9f3fb; --card:#fff; --field:#fff; --line:#c4d6e6; --brick:#ffcf1f; --onbrick:#16243a; --onbrick-soft:#4d3f00; --blue:#0b5fc0; --blue-edge:#074691; --on-blue:#fff; --ok:#1b6e45; --okbg:#dcf1e5; --warn:#8a4b00; --warnbg:#ffe9c7; --bad:#a01318; --badbg:#fbe0e0; color-scheme:only light; }
+:root.dark { --ink:#eaf1f8; --mute:#a4b5c8; --bg:#0f1a29; --card:#1a293d; --field:#1a293d; --line:#34475f; --brick:#e0b012; --onbrick:#14202f; --onbrick-soft:#3a2f00; --blue:#4d9bf0; --blue-edge:#2f74c0; --on-blue:#0b1624; --ok:#8fdcb2; --okbg:#173c2a; --warn:#ffcf8a; --warnbg:#452e0c; --bad:#ffb0b0; --badbg:#4a1f21; color-scheme:dark; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; background:var(--bg); color:var(--ink); font:450 16px/1.4 Fredoka,system-ui,sans-serif; }
@@ -17,6 +18,9 @@ header { grid-template-columns:minmax(0,1fr); background:var(--brick); color:var
 /* The studs along the edge of the brick. */
 header::after { content:""; position:absolute; left:0; right:0; bottom:-9px; height:10px; background:repeating-linear-gradient(90deg,transparent 0 12px,var(--brick) 12px 42px,transparent 42px 54px); }
 header h1, #login h1 { font-size:1.75rem; font-weight:650; line-height:1; }
+.top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#look { color:var(--ink); min-height:40px; padding:4px 8px; border:0; font-weight:550; }
+::placeholder { color:var(--mute); opacity:.8; }
 #add { grid-template-columns:minmax(0,1fr); display:grid; gap:6px; max-width:620px; }
 #add label { font-weight:600; }
 .row { display:flex; gap:8px; }

@@ -331,6 +331,8 @@ $('add').addEventListener('submit', async (e) => {
 });
 $('numbers').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('add').requestSubmit(); } });
 $('numbers').addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight + 2}px`; });
+$('look').value = localStorage.getItem('look') ?? 'auto';
+$('look').onchange = (e) => { localStorage.setItem('look', e.target.value); applyLook(); };
 $('search').oninput = $('sort').onchange = render;
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault(); $('loginError').textContent = '';

@@ -4,7 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Instruction library</title>
-<meta name="color-scheme" content="only light">
+<script>
+// Runs before the page shows, so it never flashes the wrong look.
+const dark = matchMedia("(prefers-color-scheme: dark)");
+function applyLook() {
+  const look = localStorage.getItem("look");
+  document.documentElement.classList.toggle("dark", look === "dark" || (look !== "light" && dark.matches));
+}
+applyLook();
+dark.addEventListener("change", applyLook);
+</script>
 <meta name="theme-color" content="#ffcf1f">
 <link rel="icon" href="/icon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -21,7 +30,14 @@
 
 <div id="app" hidden>
   <header>
-    <h1>Instruction library</h1>
+    <div class="top">
+      <h1>Instruction library</h1>
+      <select id="look" aria-label="Light or dark">
+        <option value="auto">Auto</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
     <form id="add">
       <label for="numbers">Add sets by number</label>
       <div class="row">
