@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Archive, VALID, parseNumbers } from './lib/archive.js';
+import { Archive, VALID, parseNumbers, previewName } from './lib/archive.js';
 import { Catalog } from './lib/catalog.js';
 import { DiskStorage, storageFromEnv } from './lib/storage.js';
 import { tar } from './lib/tar.js';
@@ -74,7 +74,7 @@ export async function createApp({ dataDir, storage = new DiskStorage(dataDir), p
       if (key === 'GET /api/backup') {
         res.writeHead(200, { 'content-type': 'application/x-tar', 'content-disposition': `attachment; filename="lego-library-${new Date().toISOString().slice(0, 10)}.tar"` });
         // A failure part-way breaks the download, so it can't pass for a whole backup.
-        return pipeline(Readable.from(tar(storage, await storage.list('sets/')), { objectMode: false }), res).catch((e) => console.error('Backup:', e.message));
+        return pipeline(Readable.from(tar(storage, (await storage.list('sets/')).filter((k) => !k.endsWith('.previews'))), { objectMode: false }), res).catch((e) => console.error('Backup:', e.message));
       }
       let m = /^\/api\/sets\/([\d-]+)(?:\/(retry|upload))?$/.exec(p);
       if (m && VALID.test(m[1])) {
@@ -87,6 +87,7 @@ export async function createApp({ dataDir, storage = new DiskStorage(dataDir), p
       m = /^\/files\/([\d-]+)\/([\w.-]+)$/.exec(p);
       if (m && VALID.test(m[1]) && ['GET', 'HEAD'].includes(req.method)) {
         const s = archive.sets.get(m[1]);
+        if (s?.booklets.some((b) => b.file === m[2] && b.previews) && url.searchParams.has('previews')) return send(req, res, storage, archive.key(m[1], previewName(m[2])), { 'cache-control': 'private, max-age=86400' });
         if (s && (s.picture === m[2] || s.booklets.some((b) => b.file === m[2]))) {
           return send(req, res, storage, archive.key(m[1], m[2]), { 'cache-control': 'private, max-age=86400', ...(url.searchParams.has('download') && { 'content-disposition': `attachment; filename="${m[2]}"` }) });
         }

@@ -4,7 +4,7 @@ Type LEGO set numbers and the library saves its own copy of each set's instructi
 
 ## Run it
 
-Needs Node 22.13 or newer.
+Needs Node 22.13 or newer. With `poppler-utils` installed as well (the Docker image has it), dragging the reader's slider shows pages instantly.
 
     npm install
     npm start

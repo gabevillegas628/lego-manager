@@ -55,7 +55,7 @@ async function start(t, routes, password = 'pw') {
   const storage = t.bucket ? await fakeBucket(t) : undefined;
   const { server, archive } = await createApp({ dataDir, storage, password, fetchFn, delay: 1 });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  t.after(async () => { server.closeAllConnections(); server.close(); await waitFor(() => !archive.running); await fs.rm(dataDir, { recursive: true }); });
+  t.after(async () => { server.closeAllConnections(); server.close(); await waitFor(() => !archive.running && !archive.previewing); await fs.rm(dataDir, { recursive: true }); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const login = await fetch(`${base}/api/login`, { method: 'POST', body: JSON.stringify({ password }) });
   const cookie = login.headers.get('set-cookie')?.split(';')[0];
@@ -96,6 +96,27 @@ for (const bucket of [false, true]) test(`saves, serves ranges, backs up, reload
   assert.equal(reopened.sets.get('7965').booklets.length, 2);
   assert.equal((await call('/api/sets/7965', { method: 'DELETE' })).status, 200);
   assert.deepEqual(await storage.list('sets/'), []);
+});
+
+test('packs a preview of every page, and leaves previews out of backups', async (t) => {
+  const real = `%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj
+4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj
+trailer<</Root 1 0 R>>
+%%EOF
+`;
+  const { add, call, archive } = await start(t, (u) => (u.endsWith('.pdf') ? real : page(1)));
+  const s = await add('7965');
+  await waitFor(() => !archive.previewing);
+  assert.equal(s.booklets[0].previews, true);
+  const buf = Buffer.from(await (await call(`/files/7965/${s.booklets[0].file}?previews`)).arrayBuffer()), head = buf.indexOf(10);
+  const sizes = JSON.parse(buf.subarray(0, head));
+  assert.equal(sizes.length, 2);
+  assert.equal(buf.length, head + 1 + sizes[0] + sizes[1]);
+  assert.equal(buf.readUInt16BE(head + 1), 0xffd8);
+  assert.ok(!Buffer.from(await (await call('/api/backup')).arrayBuffer()).includes('.previews'));
 });
 
 test('never calls a cut-off or absent booklet saved', async (t) => {

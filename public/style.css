@@ -57,7 +57,16 @@ dialog::backdrop { background:rgb(8 16 24/.6); }
 #viewer[open] { display:flex; flex-direction:column; }
 .vbar { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--card); color:var(--ink); }
 .vbar input { flex:1; min-width:0; padding:0; }
-#vStage { flex:1; min-height:0; overflow:auto; display:flex; touch-action:pan-x pan-y; }
-#vStage canvas,#vStage img { margin:auto; display:block; flex:none; }
-#vImg { max-width:100%; max-height:100%; object-fit:contain; } #vImg.big { max-width:none; max-height:none; }
+#vStage { flex:1; min-height:0; position:relative; overflow:hidden; display:flex; touch-action:none; user-select:none; -webkit-user-select:none; }
+#vSlides { position:absolute; inset:0; }
+.slide { position:absolute; inset:0; overflow:hidden; display:flex; will-change:transform; }
+.slide canvas { margin:auto; flex:none; display:block; background:#fff; box-shadow:0 1px 6px rgb(8 16 24/.25); }
+.gliding .slide { transition:transform .3s cubic-bezier(.2,.75,.25,1); }
+@media (prefers-reduced-motion:reduce) { .gliding .slide { transition:none; } }
+#vStage.zoomed, #vStage.zoomed .slide { touch-action:pan-x pan-y; }
+#vStage.zoomed .slide { overflow:auto; }
+#vStage.waiting canvas { opacity:.55; }
+#vStage img { margin:auto; display:block; flex:none; }
+#vImg { max-width:100%; max-height:100%; object-fit:contain; }
+#vStage:has(#vImg.big) { overflow:auto; touch-action:pan-x pan-y; } #vImg.big { max-width:none; max-height:none; }
 #vMsg { margin:auto; padding:20px; } #vMsg:empty { display:none; }
